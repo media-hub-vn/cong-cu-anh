@@ -54,7 +54,7 @@
         <div style="margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <label style="margin:0;">Bố cục sản phẩm:</label>
           <select id="fitMode" style="width:auto; padding:5px 8px;">
-            <option value="frame_center">Thu gọn sản phẩm vào giữa Frame (800x800 chuẩn)</option>
+            <option value="pad_south_800">Chuẩn 4 bước (Cắt thừa → 480x360 → Đệm 800x540 → Vuông 800x800 căn đáy)</option>
             <option value="square_cover">Phủ kín vuông 1:1 (Không thu nhỏ sản phẩm)</option>
             <option value="stretch">Giữ nguyên kích thước ảnh gốc</option>
           </select>
@@ -201,7 +201,7 @@
         el('clearFrameBtn').style.display = 'none';
       });
 
-      // Tự động cắt bỏ khoảng trắng thừa quanh sản phẩm (tương đương e_trim)
+      // Bước 1: Cắt bỏ viền thừa (e_trim)
       function trimWhitespace(img) {
         var c = document.createElement('canvas');
         c.width = img.width; c.height = img.height;
@@ -234,7 +234,7 @@
         return new Promise(function(resolve) {
           var fImg = window._savedFrame;
           var mode = el('fitMode').value;
-          if (!fImg && mode !== 'frame_center') return resolve(blob);
+          if (!fImg && mode !== 'pad_south_800') return resolve(blob);
 
           var url = URL.createObjectURL(blob);
           var base = new Image();
@@ -242,22 +242,25 @@
             var cv = document.createElement('canvas');
             var ctx = cv.getContext('2d');
 
-            if (mode === 'frame_center') {
-              var s = 800;
-              cv.width = s; cv.height = s;
+            if (mode === 'pad_south_800') {
+              // Bước 4: Khung vuông 800x800 nền trắng
+              cv.width = 800; cv.height = 800;
               ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, s, s);
+              ctx.fillRect(0, 0, 800, 800);
 
-              // Cắt sát sản phẩm và đặt cân đối vào vùng giữa (540x440)
+              // Bước 1 & 2: Cắt viền thừa -> Thu phóng vừa khung 480x360 (c_fit,w_480,h_360)
               var box = trimWhitespace(base);
-              var maxW = 540, maxH = 440;
-              var sc = Math.min(maxW / box.w, maxH / box.h);
-              var drawW = box.w * sc, drawH = box.h * sc;
-              var drawX = (s - drawW) / 2;
-              var drawY = (s - drawH) / 2 + 10; // Dịch nhẹ xuống 10px cho cân đối giữa logo trên và băng đỏ dưới
+              var sc = Math.min(480 / box.w, 360 / box.h);
+              var fitW = box.w * sc;
+              var fitH = box.h * sc;
 
-              ctx.drawImage(base, box.x, box.y, box.w, box.h, drawX, drawY, drawW, drawH);
-              if (fImg) ctx.drawImage(fImg, 0, 0, s, s);
+              // Bước 3 & 4: Đệm 800x540 căn giữa, sau đó đặt vào khung 800x800 căn đáy (g_south)
+              // Vùng 800x540 nằm ở đáy khung 800x800 sẽ bắt đầu từ tọa độ Y = 800 - 540 = 260
+              var drawX = (800 - fitW) / 2;
+              var drawY = 260 + (540 - fitH) / 2;
+
+              ctx.drawImage(base, box.x, box.y, box.w, box.h, drawX, drawY, fitW, fitH);
+              if (fImg) ctx.drawImage(fImg, 0, 0, 800, 800);
             } else if (mode === 'square_cover') {
               var s2 = Math.max(fImg ? fImg.width : 800, 800);
               cv.width = s2; cv.height = s2;
@@ -313,7 +316,7 @@
               try {
                 var data = JSON.parse(xhr.responseText);
                 if (xhr.status === 200 && data.secure_url) {
-                  var stText = window._savedFrame ? '✅ Đã ghép Frame' : '✅ Đã canh giữa';
+                  var stText = window._savedFrame ? '✅ Đã ghép Frame' : '✅ Đã canh chuẩn';
                   records.unshift({ name: file.name, status: stText, url: data.secure_url });
                   el('countTxt').textContent = 'Đã tải thành công: ' + records.filter(function(r){ return r.url; }).length + ' ảnh';
                   tr.innerHTML = '<td><img src="' + data.secure_url + '" title="Bấm để xem ảnh lớn" onclick="window.open(this.src)"></td>' +
