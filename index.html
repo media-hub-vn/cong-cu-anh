@@ -227,14 +227,31 @@
         el('prodOffset').value = 50; el('offsetVal').textContent = '50%';
       };
 
-      function trimProduct(img) {
+            function trimProduct(img) {
         var c = document.createElement('canvas');
         c.width = img.width; c.height = img.height;
         var cx = c.getContext('2d');
         cx.drawImage(img, 0, 0);
         try {
           var px = cx.getImageData(0, 0, c.width, c.height).data;
-          var startY = Math.floor(c.height * 0.22); // Bỏ qua 22% logo cũ ở trên
+          var startY = 0;
+          var hasTopItem = false, hasGapAfterLogo = false;
+          for (var y = 0; y < Math.floor(c.height * 0.26); y += 2) {
+            var rowHasInk = false;
+            for (var x = 0; x < c.width; x += 4) {
+              var idx = (y * c.width + x) * 4;
+              if (px[idx+3] > 20 && (px[idx] < 242 || px[idx+1] < 242 || px[idx+2] < 242)) {
+                rowHasInk = true; break;
+              }
+            }
+            if (rowHasInk && !hasGapAfterLogo) hasTopItem = true;
+            if (!rowHasInk && hasTopItem && y > Math.floor(c.height * 0.08)) {
+              hasGapAfterLogo = true;
+              startY = y;
+              break;
+            }
+          }
+
           var minX = c.width, minY = c.height, maxX = 0, maxY = 0, ok = false;
           for (var y = startY; y < c.height; y += 2) {
             for (var x = 0; x < c.width; x += 2) {
@@ -250,6 +267,7 @@
         } catch(e) {}
         return { x: 0, y: 0, w: img.width, h: img.height };
       }
+
 
       function mergeFrame(blob) {
         return new Promise(function(resolve) {
