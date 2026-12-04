@@ -264,12 +264,21 @@
             ctx.fillRect(0, 0, s, s);
 
             var box = trimProduct(base);
-            var maxSide = s * (parseInt(el('prodScale').value, 10) / 100);
-            var sc = Math.min(maxSide / box.w, maxSide / box.h);
+                       var baseScale = parseInt(el('prodScale').value, 10) / 100;
+            var centerY = s * (parseInt(el('prodOffset').value, 10) / 100);
+
+            if (box.w > box.h * 1.25 && el('prodOffset').value >= 65) {
+              baseScale = Math.min(0.68, baseScale * 1.32);
+              centerY = s * 0.65;
+            }
+
+            var maxW = s * baseScale;
+            var maxH = (el('prodOffset').value >= 65) ? (s * 0.48) : (s * baseScale);
+            var sc = Math.min(maxW / box.w, maxH / box.h);
             var w = box.w * sc, h = box.h * sc;
             var x = (s - w) / 2;
-            var centerY = s * (parseInt(el('prodOffset').value, 10) / 100);
             var y = centerY - (h / 2);
+
 
             ctx.drawImage(base, box.x, box.y, box.w, box.h, x, y, w, h);
             if (window._savedFrame) ctx.drawImage(window._savedFrame, 0, 0, s, s);
