@@ -272,12 +272,28 @@
               centerY = s * 0.65;
             }
 
+                        var baseScale = parseInt(el('prodScale').value, 10) / 100;
+            var centerY = s * (parseInt(el('prodOffset').value, 10) / 100);
+
+            if (el('prodOffset').value >= 65) {
+              if (box.w > box.h * 1.25) {
+                // Sản phẩm dáng ngang (giày, dép): rộng 68%, cao tối đa 50%
+                baseScale = Math.min(0.68, baseScale * 1.35);
+                centerY = s * 0.65;
+              } else {
+                // Sản phẩm dáng dọc/vuông (balo, túi, gấu): cao tối đa 58%, nhích lên tâm 64%
+                baseScale = Math.max(0.58, baseScale);
+                centerY = s * 0.64;
+              }
+            }
+
             var maxW = s * baseScale;
-            var maxH = (el('prodOffset').value >= 65) ? (s * 0.48) : (s * baseScale);
+            var maxH = (el('prodOffset').value >= 65) ? (s * 0.58) : (s * baseScale);
             var sc = Math.min(maxW / box.w, maxH / box.h);
             var w = box.w * sc, h = box.h * sc;
             var x = (s - w) / 2;
             var y = centerY - (h / 2);
+
 
 
             ctx.drawImage(base, box.x, box.y, box.w, box.h, x, y, w, h);
