@@ -176,26 +176,27 @@
             }
             if (opaqueCount < 5) clearRows.push(y);
           }
-          if (clearRows.length > 20) {
+                    if (clearRows.length > 20) {
             var topY = clearRows[0] / size;
             var botY = clearRows[clearRows.length - 1] / size;
             var holeHeight = botY - topY;
-            var centerPct = Math.round(((topY + botY) / 2) * 100);
-            var scalePct;
-            if (topY > 0.25) {
-              centerPct = Math.min(72, centerPct + 3);
-              scalePct = Math.min(50, Math.max(38, Math.round(holeHeight * 100 * 0.76)));
-            } else {
-              scalePct = Math.min(64, Math.max(42, Math.round(holeHeight * 100 * 0.80)));
-            }
+            var centerPct, scalePct;
 
+            if (topY > 0.15) {
+              scalePct = 50;
+              centerPct = 68;
+            } else {
+              centerPct = Math.round(((topY + botY) / 2) * 100);
+              scalePct = Math.min(68, Math.max(38, Math.round(holeHeight * 100 * 0.80)));
+            }
 
             el('prodScale').value = scalePct;
             el('scaleVal').textContent = scalePct + '%';
             el('prodOffset').value = centerPct;
             el('offsetVal').textContent = centerPct + '%';
-            el('frameDetectMsg').textContent = '✨ Đã tự căn vị trí khớp vùng trống của Frame (' + scalePct + '% / ' + centerPct + '%)';
+            el('frameDetectMsg').textContent = '✨ Đã tự căn chuẩn (' + scalePct + '% / ' + centerPct + '%)';
           }
+
         } catch(e) {}
       }
 
