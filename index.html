@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <title>Công cụ Ảnh ⇄ URL & Ghép Frame</title>
   <script src="https://cloudflare.com"></script>
+  <script src="https://cloudflare.com"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #f8f7f4; color: #222; max-width: 760px; margin: 24px auto; padding: 0 16px; }
+    body { font-family: system-ui, sans-serif; background: #f8f7f4; color: #222; max-width: 820px; margin: 24px auto; padding: 0 16px; }
     .badge { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
     h1 { font-size: 24px; margin: 4px 0 16px; }
     .card { background: #fff; border: 1px solid #e2e0d8; border-radius: 10px; padding: 18px; margin-bottom: 16px; }
@@ -26,6 +27,12 @@
     .drop-zone:hover, .drop-zone.dragover { border-color: #222; background: #fcfbf9; }
     button.primary { padding: 10px 16px; background: #222; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
     button.secondary { padding: 7px 12px; background: #fff; color: #222; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    button.export-btn { padding: 9px 16px; background: #8c8c88; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+    button.export-btn:hover { background: #555; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e0d8; margin-top: 12px; font-size: 13px; }
+    th { background: #f4f3ef; text-align: left; padding: 10px; font-size: 11px; color: #666; text-transform: uppercase; border-bottom: 1px solid #e2e0d8; }
+    td { padding: 10px; border-bottom: 1px solid #f0efe9; vertical-align: middle; }
+    td img { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; }
     .item { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px; border: 1px solid #e2e0d8; border-radius: 8px; margin-top: 10px; }
     .item img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; }
   </style>
@@ -84,11 +91,27 @@
       <input type="file" id="fileInput" multiple accept="image/*" style="display:none;">
     </div>
 
-    <div id="bulkBar" style="display:none; justify-content:space-between; align-items:center; margin-top:14px;">
+    <div id="bulkBar" style="display:none; justify-content:space-between; align-items:center; margin-top:16px; flex-wrap:wrap; gap:8px;">
       <strong id="countTxt" style="font-size:13px;">Đã tải: 0 ảnh</strong>
-      <button type="button" class="secondary" id="btnCopyAll">📋 Copy tất cả URL</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="secondary" id="btnCopyAll">📋 Copy tất cả URL</button>
+        <button type="button" class="export-btn" id="btnExportCsv">XUẤT CSV</button>
+        <button type="button" class="export-btn" id="btnExportExcel">TẢI EXCEL</button>
+      </div>
     </div>
-    <div id="list1"></div>
+
+    <table id="resultTable" style="display:none;">
+      <thead>
+        <tr>
+          <th style="width:54px;">Ảnh</th>
+          <th>Tên file gốc</th>
+          <th style="width:120px;">Trạng thái</th>
+          <th>Đường dẫn URL</th>
+          <th style="width:65px;">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="list1"></tbody>
+    </table>
   </div>
 
   <div id="tab2" class="tab-content">
@@ -106,7 +129,7 @@
     window.addEventListener('DOMContentLoaded', function() {
       function el(id) { return document.getElementById(id); }
       var frameImg = null;
-      var urls = [];
+      var records = [];
 
       function saveCfg() {
         var data = JSON.stringify({
@@ -146,16 +169,12 @@
       el('fitMode').addEventListener('change', saveCfg);
 
       el('btnTab1').addEventListener('click', function() {
-        el('tab1').classList.add('active');
-        el('tab2').classList.remove('active');
-        el('btnTab1').classList.add('active');
-        el('btnTab2').classList.remove('active');
+        el('tab1').classList.add('active'); el('tab2').classList.remove('active');
+        el('btnTab1').classList.add('active'); el('btnTab2').classList.remove('active');
       });
       el('btnTab2').addEventListener('click', function() {
-        el('tab2').classList.add('active');
-        el('tab1').classList.remove('active');
-        el('btnTab2').classList.add('active');
-        el('btnTab1').classList.remove('active');
+        el('tab2').classList.add('active'); el('tab1').classList.remove('active');
+        el('btnTab2').classList.add('active'); el('btnTab1').classList.remove('active');
       });
 
       el('frameInput').addEventListener('change', function(e) {
@@ -223,10 +242,12 @@
 
       function uploadSingleFile(file, cn, up) {
         return new Promise(async function(resolve) {
-          var row = document.createElement('div');
-          row.className = 'item';
-          row.innerHTML = '<span style="font-size:13px;">⏳ Đang xử lý: ' + file.name + '...</span>';
-          el('list1').prepend(row);
+          el('bulkBar').style.display = 'flex';
+          el('resultTable').style.display = 'table';
+
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>⏳</td><td>' + file.name + '</td><td>Đang tải...</td><td>-</td><td>-</td>';
+          el('list1').prepend(tr);
 
           try {
             var finalBlob = await mergeFrame(file);
@@ -234,43 +255,44 @@
             fd.append('file', finalBlob, 'img_' + Date.now() + '.jpg');
             fd.append('upload_preset', up);
 
-           var xhr = new XMLHttpRequest();
-var apiUrl = ['https:/', 'api' + '.cloudinary.com', 'v1_1', cn, 'image', 'upload'].join('/');
-xhr.open('POST', apiUrl, true);
-xhr.onload = function() {
+            var xhr = new XMLHttpRequest();
+            var apiUrl = ['https:/', 'api' + '.cloudinary.com', 'v1_1', cn, 'image', 'upload'].join('/');
+            xhr.open('POST', apiUrl, true);
 
+            xhr.onload = function() {
               try {
                 var data = JSON.parse(xhr.responseText);
                 if (xhr.status === 200 && data.secure_url) {
-                  urls.unshift(data.secure_url);
-                  el('bulkBar').style.display = 'flex';
-                  el('countTxt').textContent = 'Đã tải: ' + urls.length + ' ảnh';
-                  row.innerHTML = '<img src="' + data.secure_url + '">' +
-                    '<input type="text" value="' + data.secure_url + '" readonly onclick="this.select()">' +
-                    '<button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép!\'">Copy</button>';
+                  records.unshift({ name: file.name, status: 'Thành công', url: data.secure_url });
+                  el('countTxt').textContent = 'Đã tải thành công: ' + records.filter(function(r){ return r.status === 'Thành công'; }).length + ' ảnh';
+                  tr.innerHTML = '<td><img src="' + data.secure_url + '"></td>' +
+                    '<td style="word-break:break-all;max-width:160px;">' + file.name + '</td>' +
+                    '<td style="color:#1b7a38;font-weight:600;">✅ Thành công</td>' +
+                    '<td><input type="text" value="' + data.secure_url + '" readonly onclick="this.select()"></td>' +
+                    '<td><button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép\'">Copy</button></td>';
                 } else {
-                  var msg = (data.error && data.error.message) ? data.error.message : ('Mã lỗi HTTP ' + xhr.status);
-                  row.innerHTML = '<span style="color:red;font-size:13px;">❌ Cloudinary từ chối: ' + msg + '</span>';
+                  var msg = (data.error && data.error.message) ? data.error.message : ('Lỗi HTTP ' + xhr.status);
+                  records.unshift({ name: file.name, status: 'Lỗi: ' + msg, url: '' });
+                  tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">' + msg + '</td>';
                 }
               } catch (e) {
-                row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi đọc phản hồi từ máy chủ</span>';
+                tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">Lỗi phản hồi</td>';
               }
               resolve();
             };
 
             xhr.onerror = function() {
-              row.innerHTML = '<span style="color:red;font-size:13px;">❌ Mạng hoặc trình duyệt đang chặn ://cloudinary.com (Hãy tắt AdBlock/VPN hoặc thử 4G)</span>';
+              tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">Mạng/Trình duyệt chặn kết nối</td>';
               resolve();
             };
 
             xhr.send(fd);
           } catch (err) {
-            row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi xử lý ảnh: ' + err.message + '</span>';
+            tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">' + err.message + '</td>';
             resolve();
           }
         });
       }
-
       async function uploadFiles(files) {
         var cn = el('cloudName').value.trim();
         var up = el('uploadPreset').value.trim();
@@ -283,14 +305,39 @@ xhr.onload = function() {
       }
 
       el('btnCopyAll').addEventListener('click', function() {
-        navigator.clipboard.writeText(urls.join('\n'));
-        alert('Đã copy ' + urls.length + ' link ảnh!');
+        var okUrls = records.filter(function(r){ return r.url; }).map(function(r){ return r.url; });
+        if (!okUrls.length) return alert('Chưa có URL nào!');
+        navigator.clipboard.writeText(okUrls.join('\n'));
+        alert('Đã copy ' + okUrls.length + ' link ảnh!');
+      });
+
+      el('btnExportCsv').addEventListener('click', function() {
+        if (!records.length) return alert('Chưa có dữ liệu để xuất!');
+        var csv = '\uFEFFTên file gốc,Trạng thái,Đường dẫn URL\n';
+        records.forEach(function(r) {
+          csv += '"' + r.name.replace(/"/g, '""') + '","' + r.status + '","' + r.url + '"\n';
+        });
+        var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'danh_sach_url_' + Date.now() + '.csv';
+        a.click();
+      });
+
+      el('btnExportExcel').addEventListener('click', function() {
+        if (!records.length) return alert('Chưa có dữ liệu để xuất!');
+        var rows = records.map(function(r, idx) {
+          return { 'STT': idx + 1, 'Tên file gốc': r.name, 'Trạng thái': r.status, 'Đường dẫn URL': r.url };
+        });
+        var ws = XLSX.utils.json_to_sheet(rows);
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'DanhSachURL');
+        XLSX.writeFile(wb, 'danh_sach_url_' + Date.now() + '.xlsx');
       });
 
       el('btnDownloadAll').addEventListener('click', async function() {
         var lines = el('urlInput').value.trim().split(/\r?\n/).map(function(s) { return s.trim(); }).filter(function(s) { return s.indexOf('http') === 0; });
         if (!lines.length) return alert('Vui lòng dán ít nhất 1 link ảnh!');
-
         el('list2').innerHTML = '';
         var zip = new JSZip();
         var ok = 0;
@@ -300,7 +347,6 @@ xhr.onload = function() {
           var row = document.createElement('div');
           row.className = 'item';
           el('list2').appendChild(row);
-
           try {
             var res = await fetch(lines[i]);
             if (!res.ok) throw new Error();
@@ -308,7 +354,6 @@ xhr.onload = function() {
             var finalBlob = await mergeFrame(rawBlob);
             var rawName = lines[i].split('/').pop().split('?')[0].replace(/\.[^/.]+$/, '');
             var name = (rawName || ('anh_' + (i + 1))) + '.jpg';
-
             zip.file(name, finalBlob);
             ok++;
             var localUrl = URL.createObjectURL(finalBlob);
