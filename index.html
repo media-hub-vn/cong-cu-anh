@@ -221,42 +221,62 @@
       });
       el('fileInput').addEventListener('change', function(e) { uploadFiles(e.target.files); });
 
+      function uploadSingleFile(file, cn, up) {
+        return new Promise(async function(resolve) {
+          var row = document.createElement('div');
+          row.className = 'item';
+          row.innerHTML = '<span style="font-size:13px;">⏳ Đang xử lý: ' + file.name + '...</span>';
+          el('list1').prepend(row);
+
+          try {
+            var finalBlob = await mergeFrame(file);
+            var fd = new FormData();
+            fd.append('file', finalBlob, 'img_' + Date.now() + '.jpg');
+            fd.append('upload_preset', up);
+
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', 'https://cloudinary.com' + cn + '/image/upload', true);
+            
+            xhr.onload = function() {
+              try {
+                var data = JSON.parse(xhr.responseText);
+                if (xhr.status === 200 && data.secure_url) {
+                  urls.unshift(data.secure_url);
+                  el('bulkBar').style.display = 'flex';
+                  el('countTxt').textContent = 'Đã tải: ' + urls.length + ' ảnh';
+                  row.innerHTML = '<img src="' + data.secure_url + '">' +
+                    '<input type="text" value="' + data.secure_url + '" readonly onclick="this.select()">' +
+                    '<button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép!\'">Copy</button>';
+                } else {
+                  var msg = (data.error && data.error.message) ? data.error.message : ('Mã lỗi HTTP ' + xhr.status);
+                  row.innerHTML = '<span style="color:red;font-size:13px;">❌ Cloudinary từ chối: ' + msg + '</span>';
+                }
+              } catch (e) {
+                row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi đọc phản hồi từ máy chủ</span>';
+              }
+              resolve();
+            };
+
+            xhr.onerror = function() {
+              row.innerHTML = '<span style="color:red;font-size:13px;">❌ Mạng hoặc trình duyệt đang chặn ://cloudinary.com (Hãy tắt AdBlock/VPN hoặc thử 4G)</span>';
+              resolve();
+            };
+
+            xhr.send(fd);
+          } catch (err) {
+            row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi xử lý ảnh: ' + err.message + '</span>';
+            resolve();
+          }
+        });
+      }
+
       async function uploadFiles(files) {
         var cn = el('cloudName').value.trim();
         var up = el('uploadPreset').value.trim();
         if (!cn || !up) return alert('Vui lòng nhập Cloud Name và Upload Preset!');
         saveCfg();
-
         for (var i = 0; i < files.length; i++) {
-          var f = files[i];
-          var row = document.createElement('div');
-          row.className = 'item';
-          row.innerHTML = '<span style="font-size:13px;">⏳ Đang xử lý: ' + f.name + '...</span>';
-          el('list1').prepend(row);
-
-          try {
-            var finalBlob = await mergeFrame(f);
-            var fd = new FormData();
-            fd.append('file', finalBlob, 'img_' + Date.now() + '_' + i + '.jpg');
-            fd.append('upload_preset', up);
-
-            var res = await fetch('https://cloudinary.com' + cn + '/image/upload', { method: 'POST', body: fd });
-            var data = await res.json();
-
-            if (data.secure_url) {
-              urls.unshift(data.secure_url);
-              el('bulkBar').style.display = 'flex';
-              el('countTxt').textContent = 'Đã tải: ' + urls.length + ' ảnh';
-              row.innerHTML = '<img src="' + data.secure_url + '">' +
-                '<input type="text" value="' + data.secure_url + '" readonly onclick="this.select()">' +
-                '<button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép!\'">Copy</button>';
-            } else {
-              var errMsg = (data.error && data.error.message) ? data.error.message : JSON.stringify(data);
-              row.innerHTML = '<span style="color:red;font-size:13px;">❌ Cloudinary báo lỗi: ' + errMsg + '</span>';
-            }
-          } catch (err) {
-            row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi chi tiết (' + f.name + '): ' + err.message + '</span>';
-          }
+          await uploadSingleFile(files[i], cn, up);
         }
         el('fileInput').value = '';
       }
