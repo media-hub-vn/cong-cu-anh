@@ -3,14 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <title>Công cụ Ảnh ⇄ URL & Ghép Frame Hàng Loạt</title>
-     <script>
-    ['https:/', 'cdn' + '.jsdelivr.net', 'npm', 'jszip@3.10.1', 'dist', 'jszip.min.js'].join('/');
+  <script>
     function loadLib(u) { var s = document.createElement('script'); s.src = u; document.head.appendChild(s); }
-    loadLib(['https:/', 'cdn' + '.jsdelivr.net', 'npm', 'jszip@3.10.1', 'dist', 'jszip.min.js'].join('/'));
     loadLib(['https:/', 'cdn' + '.jsdelivr.net', 'npm', 'xlsx@0.18.5', 'dist', 'xlsx.full.min.js'].join('/'));
   </script>
-
-
   <style>
     body { font-family: system-ui, sans-serif; background: #f8f7f4; color: #222; max-width: 860px; margin: 24px auto; padding: 0 16px; }
     .badge { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: 1px; }
@@ -20,26 +16,22 @@
     .row { display: flex; gap: 14px; align-items: center; }
     .col { flex: 1; }
     label { display: block; font-size: 11px; font-weight: 700; color: #666; margin-bottom: 5px; text-transform: uppercase; }
-    input[type="text"], textarea, select { width: 100%; padding: 9px; border: 1px solid #dcdad1; border-radius: 6px; box-sizing: border-box; font-size: 13px; background: #fff; }
-    input[type="text"], textarea { font-family: monospace; }
+    input[type="text"] { width: 100%; padding: 9px; border: 1px solid #dcdad1; border-radius: 6px; box-sizing: border-box; font-size: 13px; background: #fff; font-family: monospace; }
     .frame-box { width: 72px; height: 72px; border: 1px dashed #bbb; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 12px 12px; overflow: hidden; flex-shrink: 0; font-size: 10px; color: #888; text-align: center; }
     .frame-box img { width: 100%; height: 100%; object-fit: contain; }
     .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 2px solid #e2e0d8; padding-bottom: 10px; flex-wrap: wrap; }
-    .tab-btn { padding: 10px 15px; background: #eae8e1; color: #444; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tab-btn { padding: 10px 16px; background: #eae8e1; color: #444; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
     .tab-btn.active { background: #222; color: #fff; }
     .tab-content { display: none; }
     .tab-content.active { display: block; }
     .drop-zone { background: #fff; border: 2px dashed #ccc9be; border-radius: 10px; padding: 32px 16px; text-align: center; cursor: pointer; }
     .drop-zone:hover, .drop-zone.dragover { border-color: #222; background: #fcfbf9; }
-    button.primary { padding: 10px 16px; background: #222; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
     button.secondary { padding: 7px 12px; background: #fff; color: #222; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; font-size: 12px; }
     button.export-btn { padding: 9px 16px; background: #1b7a38; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 700; text-transform: uppercase; }
     table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e0d8; margin-top: 12px; font-size: 13px; }
     th { background: #f4f3ef; text-align: left; padding: 10px; font-size: 11px; color: #666; text-transform: uppercase; border-bottom: 1px solid #e2e0d8; }
     td { padding: 10px; border-bottom: 1px solid #f0efe9; vertical-align: middle; }
     td img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; cursor: pointer; }
-    .item { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px; border: 1px solid #e2e0d8; border-radius: 8px; margin-top: 10px; }
-    .item img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; }
   </style>
 </head>
 <body>
@@ -86,8 +78,7 @@
   </div>
   <div class="tabs">
     <button type="button" class="tab-btn active" id="btnTab1">1. Ảnh trên máy → URL</button>
-    <button type="button" class="tab-btn" id="btnTab3">2. File Excel (SKU + Link) → Ghép Frame & Xuất Excel</button>
-    <button type="button" class="tab-btn" id="btnTab2">3. Danh sách URL → Tải về ZIP</button>
+    <button type="button" class="tab-btn" id="btnTab2">2. File Excel (SKU + Link) → Ghép Frame & Xuất Excel</button>
   </div>
 
   <div id="tab1" class="tab-content active">
@@ -119,13 +110,10 @@
     </table>
   </div>
 
-  <div id="tab3" class="tab-content">
+  <div id="tab2" class="tab-content">
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <label style="margin:0;">Nạp file Excel (.xlsx, .xls, .csv) gồm 2 cột: SKU và Link ảnh</label>
-        <button type="button" class="secondary" id="btnDownloadSample">📥 Tải file Excel mẫu</button>
-      </div>
-      <div class="drop-zone" id="excelDropZone" style="padding:24px 16px;">
+      <label style="margin-bottom:10px;">Nạp file Excel (.xlsx, .xls, .csv) gồm 2 cột: Cột A (SKU) và Cột B (Link ảnh)</label>
+      <div class="drop-zone" id="excelDropZone" style="padding:28px 16px;">
         <p style="margin:0 0 4px; font-weight:600;">📊 Kéo thả hoặc bấm để chọn file Excel (Cột A: SKU | Cột B: Link ảnh)</p>
         <span style="font-size:12px; color:#777;">Công cụ sẽ tự tải từng ảnh, đóng khung, up lên Cloudinary và xuất lại Excel theo đúng SKU</span>
         <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
@@ -149,18 +137,6 @@
       <tbody id="listSku"></tbody>
     </table>
   </div>
-
-  <div id="tab2" class="tab-content">
-    <div class="card">
-      <label>Dán danh sách link ảnh (Mỗi link 1 dòng)</label>
-      <textarea id="urlInput" rows="6" placeholder="https://cloudinary.com"></textarea>
-      <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
-        <button type="button" class="primary" id="btnDownloadAll">⬇️ Tải về file ZIP</button>
-        <span id="dlMsg" style="font-size:13px; color:#555;"></span>
-      </div>
-    </div>
-    <div id="list2"></div>
-  </div>
   <script>
     window.addEventListener('DOMContentLoaded', function() {
       function el(id) { return document.getElementById(id); }
@@ -173,13 +149,13 @@
 
       function saveCfg() {
         var data = JSON.stringify({ c: el('cloudName').value.trim(), p: el('uploadPreset').value.trim() });
-        try { localStorage.setItem('cld_cfg_v5', data); } catch(e) {}
+        try { localStorage.setItem('cld_cfg_v6', data); } catch(e) {}
         el('saveMsg').textContent = '✅ Đã lưu cấu hình!';
         setTimeout(function() { el('saveMsg').textContent = ''; }, 2000);
       }
 
       try {
-        var raw = localStorage.getItem('cld_cfg_v5');
+        var raw = localStorage.getItem('cld_cfg_v6');
         if (raw) {
           var d = JSON.parse(raw);
           if (d.c) el('cloudName').value = d.c;
@@ -189,15 +165,14 @@
 
       el('btnSaveCfg').onclick = saveCfg;
 
-      function switchTab(activeBtn, activeContent) {
-        ['btnTab1', 'btnTab2', 'btnTab3'].forEach(function(id) { el(id).classList.remove('active'); });
-        ['tab1', 'tab2', 'tab3'].forEach(function(id) { el(id).classList.remove('active'); });
-        el(activeBtn).classList.add('active');
-        el(activeContent).classList.add('active');
-      }
-      el('btnTab1').onclick = function() { switchTab('btnTab1', 'tab1'); };
-      el('btnTab3').onclick = function() { switchTab('btnTab3', 'tab3'); };
-      el('btnTab2').onclick = function() { switchTab('btnTab2', 'tab2'); };
+      el('btnTab1').onclick = function() {
+        el('btnTab1').classList.add('active'); el('btnTab2').classList.remove('active');
+        el('tab1').classList.add('active'); el('tab2').classList.remove('active');
+      };
+      el('btnTab2').onclick = function() {
+        el('btnTab2').classList.add('active'); el('btnTab1').classList.remove('active');
+        el('tab2').classList.add('active'); el('tab1').classList.remove('active');
+      };
 
       function autoDetectFrameHole(img) {
         var c = document.createElement('canvas');
@@ -412,28 +387,27 @@
         XLSX.utils.book_append_sheet(wb, ws, 'DanhSachURL');
         XLSX.writeFile(wb, 'danh_sach_url_' + Date.now() + '.xlsx');
       };
-      el('btnDownloadSample').onclick = function() {
-        var sample = [
-          { 'SKU': 'SP001', 'Link ảnh': 'https://cloudinary.com' },
-          { 'SKU': 'SP002', 'Link ảnh': 'https://cloudinary.com' }
-        ];
-        var ws = XLSX.utils.json_to_sheet(sample), wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'MauNhapLieu');
-        XLSX.writeFile(wb, 'file_mau_sku_link.xlsx');
-      };
-
-            async function fetchImageSafe(url) {
+      async function fetchImageSafe(url) {
         var cleanUrl = url.replace('http:/' + '/', 'https:/' + '/');
         try {
           var r1 = await fetch(cleanUrl);
           if (r1.ok) return await r1.blob();
         } catch(e) {}
+
+        var cn = el('cloudName').value.trim();
+        if (cn) {
+          try {
+            var cldFetch = ['https:/', 'res' + '.cloudinary.com', cn, 'image', 'fetch', encodeURIComponent(cleanUrl)].join('/');
+            var rCld = await fetch(cldFetch);
+            if (rCld.ok) return await rCld.blob();
+          } catch(e) {}
+        }
+
         var proxyUrl = 'https:/' + '/corsproxy.io/?' + encodeURIComponent(cleanUrl);
         var r2 = await fetch(proxyUrl);
         if (!r2.ok) throw new Error('Không thể tải ảnh từ link gốc');
         return await r2.blob();
       }
-
 
       async function processExcelFile(f) {
         if (!f) return;
@@ -516,34 +490,6 @@
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'KetQua_SKU');
         XLSX.writeFile(wb, 'ket_qua_frame_theo_SKU_' + Date.now() + '.xlsx');
-      };
-
-      el('btnDownloadAll').onclick = async function() {
-        var lines = el('urlInput').value.trim().split(/\r?\n/).map(function(s) { return s.trim(); }).filter(function(s) { return s.indexOf('http') === 0; });
-        if (!lines.length) return alert('Vui lòng dán ít nhất 1 link ảnh!');
-        el('list2').innerHTML = '';
-        var zip = new JSZip(), ok = 0;
-        for (var i = 0; i < lines.length; i++) {
-          el('dlMsg').textContent = 'Đang tải ' + (i + 1) + '/' + lines.length + '...';
-          var row = document.createElement('div'); row.className = 'item'; el('list2').appendChild(row);
-          try {
-            var rawBlob = await fetchImageSafe(lines[i]);
-            var finalBlob = await mergeFrame(rawBlob);
-            var cleanPart = lines[i].split('/').pop().split('?')[0];
-            var dotIdx = cleanPart.lastIndexOf('.');
-            var baseName = (dotIdx > 0 ? cleanPart.substring(0, dotIdx) : cleanPart) || ('anh_' + (i + 1));
-            var name = baseName + '.jpg';
-            zip.file(name, finalBlob); ok++;
-            var localUrl = URL.createObjectURL(finalBlob);
-            row.innerHTML = '<img src="' + localUrl + '"><span style="flex:1;font-size:13px;">✅ ' + name + '</span><a href="' + localUrl + '" download="' + name + '"><button type="button" class="secondary">Tải lẻ</button></a>';
-          } catch (e) { row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi: ' + lines[i] + '</span>'; }
-        }
-        if (ok > 0) {
-          el('dlMsg').textContent = 'Đang nén ZIP...';
-          var zBlob = await zip.generateAsync({ type: 'blob' });
-          var a = document.createElement('a'); a.href = URL.createObjectURL(zBlob); a.download = 'anh_frame_' + Date.now() + '.zip'; a.click();
-          el('dlMsg').textContent = 'Hoàn tất ' + ok + '/' + lines.length + ' ảnh!';
-        } else { el('dlMsg').textContent = 'Không tải được ảnh nào.'; }
       };
     });
   </script>
