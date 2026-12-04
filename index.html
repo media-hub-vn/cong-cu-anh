@@ -54,7 +54,7 @@
         <div style="margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <label style="margin:0;">Bố cục sản phẩm:</label>
           <select id="fitMode" style="width:auto; padding:5px 8px;">
-            <option value="pad_south_800">Chuẩn 4 bước (Cắt thừa → 480x360 → Đệm 800x540 → Vuông 800x800 căn đáy)</option>
+            <option value="pad_south_800">Chuẩn Frame Sale (Xóa logo cũ → Căn dưới ô 50%)</option>
             <option value="square_cover">Phủ kín vuông 1:1 (Không thu nhỏ sản phẩm)</option>
             <option value="stretch">Giữ nguyên kích thước ảnh gốc</option>
           </select>
@@ -201,7 +201,6 @@
         el('clearFrameBtn').style.display = 'none';
       });
 
-      // Bước 1: Cắt bỏ viền thừa (e_trim)
       function trimWhitespace(img) {
         var c = document.createElement('canvas');
         c.width = img.width; c.height = img.height;
@@ -209,8 +208,9 @@
         cx.drawImage(img, 0, 0);
         try {
           var pixels = cx.getImageData(0, 0, c.width, c.height).data;
+          var startY = Math.floor(c.height * 0.18);
           var minX = c.width, minY = c.height, maxX = 0, maxY = 0, found = false;
-          for (var y = 0; y < c.height; y += 2) {
+          for (var y = startY; y < c.height; y += 2) {
             for (var x = 0; x < c.width; x += 2) {
               var i = (y * c.width + x) * 4;
               var r = pixels[i], g = pixels[i+1], b = pixels[i+2], a = pixels[i+3];
@@ -243,21 +243,18 @@
             var ctx = cv.getContext('2d');
 
             if (mode === 'pad_south_800') {
-              // Bước 4: Khung vuông 800x800 nền trắng
               cv.width = 800; cv.height = 800;
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(0, 0, 800, 800);
 
-              // Bước 1 & 2: Cắt viền thừa -> Thu phóng vừa khung 480x360 (c_fit,w_480,h_360)
               var box = trimWhitespace(base);
-              var sc = Math.min(480 / box.w, 360 / box.h);
+              var maxW = 540, maxH = 400;
+              var sc = Math.min(maxW / box.w, maxH / box.h);
               var fitW = box.w * sc;
               var fitH = box.h * sc;
 
-              // Bước 3 & 4: Đệm 800x540 căn giữa, sau đó đặt vào khung 800x800 căn đáy (g_south)
-              // Vùng 800x540 nằm ở đáy khung 800x800 sẽ bắt đầu từ tọa độ Y = 800 - 540 = 260
               var drawX = (800 - fitW) / 2;
-              var drawY = 260 + (540 - fitH) / 2;
+              var drawY = 350 + (405 - fitH) / 2;
 
               ctx.drawImage(base, box.x, box.y, box.w, box.h, drawX, drawY, fitW, fitH);
               if (fImg) ctx.drawImage(fImg, 0, 0, 800, 800);
