@@ -422,16 +422,18 @@
         XLSX.writeFile(wb, 'file_mau_sku_link.xlsx');
       };
 
-      async function fetchImageSafe(url) {
+            async function fetchImageSafe(url) {
+        var cleanUrl = url.replace('http:/' + '/', 'https:/' + '/');
         try {
-          var r1 = await fetch(url);
+          var r1 = await fetch(cleanUrl);
           if (r1.ok) return await r1.blob();
         } catch(e) {}
-        var proxyUrl = 'https://corsproxy.io?' + encodeURIComponent(url);
+        var proxyUrl = 'https:/' + '/corsproxy.io/?' + encodeURIComponent(cleanUrl);
         var r2 = await fetch(proxyUrl);
         if (!r2.ok) throw new Error('Không thể tải ảnh từ link gốc');
         return await r2.blob();
       }
+
 
       async function processExcelFile(f) {
         if (!f) return;
