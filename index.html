@@ -41,7 +41,6 @@
   <div class="badge">Công cụ nội bộ · Xử lý đa kênh & Excel SKU</div>
   <h1>Chuyển đổi Ảnh ⇄ URL & Ghép Frame</h1>
 
-  <!-- CẤU HÌNH CHUNG: FRAME + CLOUDINARY -->
   <div class="card frame-card">
     <div class="row" style="margin-bottom:14px;">
       <div class="frame-box" id="frameBox">Chưa có<br>Frame</div>
@@ -79,15 +78,12 @@
     </div>
     <div id="saveMsg" style="font-size:12px; color:#1b7a38; font-weight:600; margin-top:4px;"></div>
   </div>
-
-  <!-- 3 TABS CHỨC NĂNG -->
   <div class="tabs">
     <button type="button" class="tab-btn active" id="btnTab1">1. Ảnh trên máy → URL</button>
     <button type="button" class="tab-btn" id="btnTab3">2. File Excel (SKU + Link) → Ghép Frame & Xuất Excel</button>
     <button type="button" class="tab-btn" id="btnTab2">3. Danh sách URL → Tải về ZIP</button>
   </div>
 
-  <!-- TAB 1: UPLOAD TỪ MÁY -->
   <div id="tab1" class="tab-content active">
     <div class="drop-zone" id="dropZone">
       <p style="margin:0 0 6px; font-weight:600;">⬆️ Kéo thả ảnh từ máy tính vào đây, hoặc bấm để chọn file</p>
@@ -117,7 +113,6 @@
     </table>
   </div>
 
-  <!-- TAB 3 (HIỂN THỊ Ở VỊ TRÍ SỐ 2): XỬ LÝ EXCEL SKU + LINK -->
   <div id="tab3" class="tab-content">
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
@@ -125,7 +120,7 @@
         <button type="button" class="secondary" id="btnDownloadSample">📥 Tải file Excel mẫu</button>
       </div>
       <div class="drop-zone" id="excelDropZone" style="padding:24px 16px;">
-        <p style="margin:0 0 4px; font-weight:600;">📊 Bấm để chọn file Excel (Cột A: SKU | Cột B: Link ảnh)</p>
+        <p style="margin:0 0 4px; font-weight:600;">📊 Kéo thả hoặc bấm để chọn file Excel (Cột A: SKU | Cột B: Link ảnh)</p>
         <span style="font-size:12px; color:#777;">Công cụ sẽ tự tải từng ảnh, đóng khung, up lên Cloudinary và xuất lại Excel theo đúng SKU</span>
         <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
       </div>
@@ -149,7 +144,6 @@
     </table>
   </div>
 
-  <!-- TAB 2: TẢI ZIP -->
   <div id="tab2" class="tab-content">
     <div class="card">
       <label>Dán danh sách link ảnh (Mỗi link 1 dòng)</label>
@@ -173,13 +167,13 @@
 
       function saveCfg() {
         var data = JSON.stringify({ c: el('cloudName').value.trim(), p: el('uploadPreset').value.trim() });
-        try { localStorage.setItem('cld_cfg_v4', data); } catch(e) {}
+        try { localStorage.setItem('cld_cfg_v5', data); } catch(e) {}
         el('saveMsg').textContent = '✅ Đã lưu cấu hình!';
         setTimeout(function() { el('saveMsg').textContent = ''; }, 2000);
       }
 
       try {
-        var raw = localStorage.getItem('cld_cfg_v4');
+        var raw = localStorage.getItem('cld_cfg_v5');
         if (raw) {
           var d = JSON.parse(raw);
           if (d.c) el('cloudName').value = d.c;
@@ -264,7 +258,6 @@
         el('prodScale').value = 50; el('scaleVal').textContent = '50%';
         el('prodOffset').value = 50; el('offsetVal').textContent = '50%';
       };
-
       function trimProduct(img) {
         var c = document.createElement('canvas');
         c.width = img.width; c.height = img.height;
@@ -360,7 +353,7 @@
           xhr.send(fd);
         });
       }
-      // --- TAB 1: UPLOAD TỪ MÁY ---
+
       var dz = el('dropZone');
       dz.onclick = function() { el('fileInput').click(); };
       dz.ondragover = function(e) { e.preventDefault(); dz.classList.add('dragover'); };
@@ -413,8 +406,6 @@
         XLSX.utils.book_append_sheet(wb, ws, 'DanhSachURL');
         XLSX.writeFile(wb, 'danh_sach_url_' + Date.now() + '.xlsx');
       };
-
-            // --- TAB 3: XỬ LÝ EXCEL (SKU + LINK ẢNH) ---
       el('btnDownloadSample').onclick = function() {
         var sample = [
           { 'SKU': 'SP001', 'Link ảnh': 'https://cloudinary.com' },
@@ -438,16 +429,14 @@
 
       async function processExcelFile(f) {
         if (!f) return;
-        if (typeof XLSX === 'undefined') {
-          return alert('Thư viện đọc Excel đang tải, vui lòng đợi 3 giây rồi thử lại!');
-        }
+        if (typeof XLSX === 'undefined') return alert('Thư viện đọc Excel đang tải, vui lòng đợi 3 giây rồi thử lại!');
         var reader = new FileReader();
         reader.onload = async function(ev) {
           try {
             var wb = XLSX.read(ev.target.result, { type: 'array' });
             var sheet = wb.Sheets[wb.SheetNames[0]];
             var rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-            if (rows.length < 2) return alert('File Excel không có dữ liệu (cần có dòng tiêu đề và ít nhất 1 dòng sản phẩm)!');
+            if (rows.length < 2) return alert('File Excel không có dữ liệu!');
 
             var cn = el('cloudName').value.trim(), up = el('uploadPreset').value.trim();
             if (!cn || !up) return alert('Vui lòng nhập Cloud Name và Upload Preset!');
@@ -507,14 +496,10 @@
       edz.ondrop = function(e) {
         e.preventDefault();
         edz.classList.remove('dragover');
-        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-          processExcelFile(e.dataTransfer.files[0]);
-        }
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) processExcelFile(e.dataTransfer.files[0]);
       };
       el('excelFileInput').onchange = function(e) {
-        if (e.target.files && e.target.files[0]) {
-          processExcelFile(e.target.files[0]);
-        }
+        if (e.target.files && e.target.files[0]) processExcelFile(e.target.files[0]);
       };
 
       el('btnExportSkuExcel').onclick = function() {
@@ -525,18 +510,6 @@
         XLSX.writeFile(wb, 'ket_qua_frame_theo_SKU_' + Date.now() + '.xlsx');
       };
 
-        reader.readAsArrayBuffer(f);
-      };
-
-      el('btnExportSkuExcel').onclick = function() {
-        if (!skuRecords.length) return alert('Chưa có dữ liệu để xuất!');
-        var ws = XLSX.utils.json_to_sheet(skuRecords);
-        var wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'KetQua_SKU');
-        XLSX.writeFile(wb, 'ket_qua_frame_theo_SKU_' + Date.now() + '.xlsx');
-      };
-
-      // --- TAB 2: TẢI ZIP ---
       el('btnDownloadAll').onclick = async function() {
         var lines = el('urlInput').value.trim().split(/\r?\n/).map(function(s) { return s.trim(); }).filter(function(s) { return s.indexOf('http') === 0; });
         if (!lines.length) return alert('Vui lòng dán ít nhất 1 link ảnh!');
