@@ -234,10 +234,11 @@
             fd.append('file', finalBlob, 'img_' + Date.now() + '.jpg');
             fd.append('upload_preset', up);
 
-            var xhr = new XMLHttpRequest();
-            xhr.open('POST', 'https://cloudinary.com' + cn + '/image/upload', true);
-            
-            xhr.onload = function() {
+           var xhr = new XMLHttpRequest();
+var apiUrl = ['https:/', 'api' + '.cloudinary.com', 'v1_1', cn, 'image', 'upload'].join('/');
+xhr.open('POST', apiUrl, true);
+xhr.onload = function() {
+
               try {
                 var data = JSON.parse(xhr.responseText);
                 if (xhr.status === 200 && data.secure_url) {
