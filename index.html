@@ -431,3 +431,219 @@
   </script>
 </body>
 </html>
+  <script>
+    window.addEventListener('DOMContentLoaded', function() {
+      function el(id) { return document.getElementById(id); }
+      window._savedFrame = null;
+      var records = [];
+
+      el('prodScale').oninput = function() { el('scaleVal').textContent = this.value + '%'; };
+      el('prodOffset').oninput = function() { el('offsetVal').textContent = this.value + '%'; };
+
+      function saveCfg() {
+        var data = JSON.stringify({ c: el('cloudName').value.trim(), p: el('uploadPreset').value.trim() });
+        try { localStorage.setItem('cld_cfg_v2', data); } catch(e) {}
+        el('saveMsg').textContent = '✅ Đã lưu cấu hình!';
+        setTimeout(function() { el('saveMsg').textContent = ''; }, 2000);
+      }
+
+      try {
+        var raw = localStorage.getItem('cld_cfg_v2');
+        if (raw) {
+          var d = JSON.parse(raw);
+          if (d.c) el('cloudName').value = d.c;
+          if (d.p) el('uploadPreset').value = d.p;
+        }
+      } catch(e) {}
+
+      el('btnSaveCfg').onclick = saveCfg;
+      el('btnTab1').onclick = function() { el('tab1').classList.add('active'); el('tab2').classList.remove('active'); el('btnTab1').classList.add('active'); el('btnTab2').classList.remove('active'); };
+      el('btnTab2').onclick = function() { el('tab2').classList.add('active'); el('tab1').classList.remove('active'); el('btnTab2').classList.add('active'); el('btnTab1').classList.remove('active'); };
+
+      el('frameInput').onchange = function(e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function(ev) {
+          var img = new Image();
+          img.onload = function() {
+            window._savedFrame = img;
+            el('frameBox').innerHTML = '<img src="' + ev.target.result + '">';
+            el('clearFrameBtn').style.display = 'inline-block';
+          };
+          img.src = ev.target.result;
+        };
+        r.readAsDataURL(f);
+      };
+
+      el('clearFrameBtn').onclick = function() {
+        window._savedFrame = null;
+        el('frameInput').value = '';
+        el('frameBox').innerHTML = 'Chưa có<br>Frame';
+        el('clearFrameBtn').style.display = 'none';
+      };
+
+      function trimProduct(img) {
+        var c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        var cx = c.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        try {
+          var px = cx.getImageData(0, 0, c.width, c.height).data;
+          var startY = Math.floor(c.height * 0.22);
+          var minX = c.width, minY = c.height, maxX = 0, maxY = 0, ok = false;
+          for (var y = startY; y < c.height; y += 2) {
+            for (var x = 0; x < c.width; x += 2) {
+              var i = (y * c.width + x) * 4;
+              if (px[i+3] > 20 && (px[i] < 242 || px[i+1] < 242 || px[i+2] < 242)) {
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (y < minY) minY = y; if (y > maxY) maxY = y;
+                ok = true;
+              }
+            }
+          }
+          if (ok && maxX > minX && maxY > minY) return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+        } catch(e) {}
+        return { x: 0, y: 0, w: img.width, h: img.height };
+      }
+
+      function mergeFrame(blob) {
+        return new Promise(function(resolve) {
+          var url = URL.createObjectURL(blob);
+          var base = new Image();
+          base.onload = function() {
+            var s = 800;
+            var cv = document.createElement('canvas');
+            cv.width = s; cv.height = s;
+            var ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, s, s);
+
+            var box = trimProduct(base);
+            var maxSide = s * (parseInt(el('prodScale').value, 10) / 100);
+            var sc = Math.min(maxSide / box.w, maxSide / box.h);
+            var w = box.w * sc, h = box.h * sc;
+            var x = (s - w) / 2;
+            var centerY = s * (parseInt(el('prodOffset').value, 10) / 100);
+            var y = centerY - (h / 2);
+
+            ctx.drawImage(base, box.x, box.y, box.w, box.h, x, y, w, h);
+            if (window._savedFrame) ctx.drawImage(window._savedFrame, 0, 0, s, s);
+
+            URL.revokeObjectURL(url);
+            cv.toBlob(function(b) { resolve(b); }, 'image/jpeg', 0.92);
+          };
+          base.src = url;
+        });
+      }
+
+      var dz = el('dropZone');
+      dz.onclick = function() { el('fileInput').click(); };
+      dz.ondragover = function(e) { e.preventDefault(); dz.classList.add('dragover'); };
+      dz.ondragleave = function() { dz.classList.remove('dragover'); };
+      dz.ondrop = function(e) { e.preventDefault(); dz.classList.remove('dragover'); uploadFiles(e.dataTransfer.files); };
+      el('fileInput').onchange = function(e) { uploadFiles(e.target.files); };
+      function uploadSingleFile(file, cn, up) {
+        return new Promise(async function(resolve) {
+          el('bulkBar').style.display = 'flex';
+          el('resultTable').style.display = 'table';
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>⏳</td><td>' + file.name + '</td><td>Đang tải...</td><td>-</td><td>-</td>';
+          el('list1').prepend(tr);
+
+          try {
+            var finalBlob = await mergeFrame(file);
+            var fd = new FormData();
+            fd.append('file', finalBlob, 'img_' + Date.now() + '.jpg');
+            fd.append('upload_preset', up);
+
+            var xhr = new XMLHttpRequest();
+            var apiUrl = ['https:/', 'api' + '.cloudinary.com', 'v1_1', cn, 'image', 'upload'].join('/');
+            xhr.open('POST', apiUrl, true);
+            xhr.onload = function() {
+              try {
+                var data = JSON.parse(xhr.responseText);
+                if (xhr.status === 200 && data.secure_url) {
+                  var stText = window._savedFrame ? '✅ Đã ghép Frame' : '✅ Đã canh chuẩn';
+                  records.unshift({ name: file.name, status: stText, url: data.secure_url });
+                  el('countTxt').textContent = 'Đã tải thành công: ' + records.filter(function(r){ return r.url; }).length + ' ảnh';
+                  tr.innerHTML = '<td><img src="' + data.secure_url + '" title="Bấm xem ảnh lớn" onclick="window.open(this.src)"></td>' +
+                    '<td style="word-break:break-all;max-width:160px;">' + file.name + '</td>' +
+                    '<td style="color:#1b7a38;font-weight:600;">' + stText + '</td>' +
+                    '<td><input type="text" value="' + data.secure_url + '" readonly onclick="this.select()"></td>' +
+                    '<td><button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép\'">Copy</button></td>';
+                } else {
+                  var msg = (data.error && data.error.message) ? data.error.message : ('Lỗi HTTP ' + xhr.status);
+                  tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">' + msg + '</td>';
+                }
+              } catch (e) { tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">Lỗi phản hồi</td>'; }
+              resolve();
+            };
+            xhr.onerror = function() { tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">Mạng chặn kết nối</td>'; resolve(); };
+            xhr.send(fd);
+          } catch (err) { tr.innerHTML = '<td>❌</td><td>' + file.name + '</td><td colspan="3" style="color:red;">' + err.message + '</td>'; resolve(); }
+        });
+      }
+
+      async function uploadFiles(files) {
+        var cn = el('cloudName').value.trim(), up = el('uploadPreset').value.trim();
+        if (!cn || !up) return alert('Vui lòng nhập Cloud Name và Upload Preset!');
+        saveCfg();
+        for (var i = 0; i < files.length; i++) await uploadSingleFile(files[i], cn, up);
+        el('fileInput').value = '';
+      }
+
+      el('btnCopyAll').onclick = function() {
+        var okUrls = records.filter(function(r){ return r.url; }).map(function(r){ return r.url; });
+        if (!okUrls.length) return alert('Chưa có URL nào!');
+        navigator.clipboard.writeText(okUrls.join('\n'));
+        alert('Đã copy ' + okUrls.length + ' link ảnh!');
+      };
+
+      el('btnExportCsv').onclick = function() {
+        if (!records.length) return alert('Chưa có dữ liệu!');
+        var csv = '\uFEFFTên file gốc,Trạng thái,Đường dẫn URL\n';
+        records.forEach(function(r) { csv += '"' + r.name.replace(/"/g, '""') + '","' + r.status + '","' + r.url + '"\n'; });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        a.download = 'danh_sach_url_' + Date.now() + '.csv'; a.click();
+      };
+
+      el('btnExportExcel').onclick = function() {
+        if (!records.length) return alert('Chưa có dữ liệu!');
+        var rows = records.map(function(r, idx) { return { 'STT': idx + 1, 'Tên file gốc': r.name, 'Trạng thái': r.status, 'Đường dẫn URL': r.url }; });
+        var ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'DanhSachURL');
+        XLSX.writeFile(wb, 'danh_sach_url_' + Date.now() + '.xlsx');
+      };
+
+      el('btnDownloadAll').onclick = async function() {
+        var lines = el('urlInput').value.trim().split(/\r?\n/).map(function(s) { return s.trim(); }).filter(function(s) { return s.indexOf('http') === 0; });
+        if (!lines.length) return alert('Vui lòng dán ít nhất 1 link ảnh!');
+        el('list2').innerHTML = '';
+        var zip = new JSZip(), ok = 0;
+        for (var i = 0; i < lines.length; i++) {
+          el('dlMsg').textContent = 'Đang tải ' + (i + 1) + '/' + lines.length + '...';
+          var row = document.createElement('div'); row.className = 'item'; el('list2').appendChild(row);
+          try {
+            var res = await fetch(lines[i]); if (!res.ok) throw new Error();
+            var finalBlob = await mergeFrame(await res.blob());
+            var cleanPart = lines[i].split('/').pop().split('?')[0];
+            var dotIdx = cleanPart.lastIndexOf('.');
+            var baseName = (dotIdx > 0 ? cleanPart.substring(0, dotIdx) : cleanPart) || ('anh_' + (i + 1));
+            var name = baseName + '.jpg';
+            zip.file(name, finalBlob); ok++;
+            var localUrl = URL.createObjectURL(finalBlob);
+            row.innerHTML = '<img src="' + localUrl + '"><span style="flex:1;font-size:13px;">✅ ' + name + '</span><a href="' + localUrl + '" download="' + name + '"><button type="button" class="secondary">Tải lẻ</button></a>';
+          } catch (e) { row.innerHTML = '<span style="color:red;font-size:13px;">❌ Lỗi: ' + lines[i] + '</span>'; }
+        }
+        if (ok > 0) {
+          el('dlMsg').textContent = 'Đang nén ZIP...';
+          var zBlob = await zip.generateAsync({ type: 'blob' });
+          var a = document.createElement('a'); a.href = URL.createObjectURL(zBlob); a.download = 'anh_frame_' + Date.now() + '.zip'; a.click();
+          el('dlMsg').textContent = 'Hoàn tất ' + ok + '/' + lines.length + ' ảnh!';
+        } else { el('dlMsg').textContent = 'Không tải được ảnh nào.'; }
+      };
+    });
+  </script>
+</body>
+</html>
