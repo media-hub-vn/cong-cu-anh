@@ -32,7 +32,7 @@
     table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e0d8; margin-top: 12px; font-size: 13px; }
     th { background: #f4f3ef; text-align: left; padding: 10px; font-size: 11px; color: #666; text-transform: uppercase; border-bottom: 1px solid #e2e0d8; }
     td { padding: 10px; border-bottom: 1px solid #f0efe9; vertical-align: middle; }
-    td img { width: 44px; height: 44px; object-fit: cover; border-radius: 4px; }
+    td img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; cursor: pointer; }
     .item { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px; border: 1px solid #e2e0d8; border-radius: 8px; margin-top: 10px; }
     .item img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; }
   </style>
@@ -128,7 +128,7 @@
   <script>
     window.addEventListener('DOMContentLoaded', function() {
       function el(id) { return document.getElementById(id); }
-      var frameImg = null;
+      window._savedFrame = null;
       var records = [];
 
       function saveCfg() {
@@ -184,7 +184,7 @@
         r.onload = function(ev) {
           var img = new Image();
           img.onload = function() {
-            frameImg = img;
+            window._savedFrame = img;
             el('frameBox').innerHTML = '<img src="' + ev.target.result + '">';
             el('clearFrameBtn').style.display = 'inline-block';
           };
@@ -194,7 +194,7 @@
       });
 
       el('clearFrameBtn').addEventListener('click', function() {
-        frameImg = null;
+        window._savedFrame = null;
         el('frameInput').value = '';
         el('frameBox').innerHTML = 'Chưa có<br>Frame';
         el('clearFrameBtn').style.display = 'none';
@@ -202,25 +202,26 @@
 
       function mergeFrame(blob) {
         return new Promise(function(resolve) {
-          if (!frameImg) return resolve(blob);
+          var fImg = window._savedFrame;
+          if (!fImg) return resolve(blob);
           var url = URL.createObjectURL(blob);
           var base = new Image();
           base.onload = function() {
             var cv = document.createElement('canvas');
             var ctx = cv.getContext('2d');
             if (el('fitMode').value === 'square_cover') {
-              var s = Math.max(frameImg.width, frameImg.height, 1000);
+              var s = Math.max(fImg.width, fImg.height, 1000);
               cv.width = s; cv.height = s;
               var sc = Math.max(s / base.width, s / base.height);
               var w = base.width * sc, h = base.height * sc;
               ctx.fillStyle = '#fff';
               ctx.fillRect(0, 0, s, s);
               ctx.drawImage(base, (s - w)/2, (s - h)/2, w, h);
-              ctx.drawImage(frameImg, 0, 0, s, s);
+              ctx.drawImage(fImg, 0, 0, s, s);
             } else {
               cv.width = base.width; cv.height = base.height;
               ctx.drawImage(base, 0, 0);
-              ctx.drawImage(frameImg, 0, 0, base.width, base.height);
+              ctx.drawImage(fImg, 0, 0, base.width, base.height);
             }
             URL.revokeObjectURL(url);
             cv.toBlob(function(b) { resolve(b); }, 'image/jpeg', 0.92);
@@ -239,7 +240,6 @@
         uploadFiles(e.dataTransfer.files);
       });
       el('fileInput').addEventListener('change', function(e) { uploadFiles(e.target.files); });
-
       function uploadSingleFile(file, cn, up) {
         return new Promise(async function(resolve) {
           el('bulkBar').style.display = 'flex';
@@ -263,11 +263,12 @@
               try {
                 var data = JSON.parse(xhr.responseText);
                 if (xhr.status === 200 && data.secure_url) {
-                  records.unshift({ name: file.name, status: 'Thành công', url: data.secure_url });
-                  el('countTxt').textContent = 'Đã tải thành công: ' + records.filter(function(r){ return r.status === 'Thành công'; }).length + ' ảnh';
-                  tr.innerHTML = '<td><img src="' + data.secure_url + '"></td>' +
+                  var stText = window._savedFrame ? '✅ Đã ghép Frame' : '✅ Ảnh gốc';
+                  records.unshift({ name: file.name, status: stText, url: data.secure_url });
+                  el('countTxt').textContent = 'Đã tải thành công: ' + records.filter(function(r){ return r.url; }).length + ' ảnh';
+                  tr.innerHTML = '<td><img src="' + data.secure_url + '" title="Bấm để xem ảnh lớn" onclick="window.open(this.src)"></td>' +
                     '<td style="word-break:break-all;max-width:160px;">' + file.name + '</td>' +
-                    '<td style="color:#1b7a38;font-weight:600;">✅ Thành công</td>' +
+                    '<td style="color:#1b7a38;font-weight:600;">' + stText + '</td>' +
                     '<td><input type="text" value="' + data.secure_url + '" readonly onclick="this.select()"></td>' +
                     '<td><button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + data.secure_url + '\');this.textContent=\'Đã chép\'">Copy</button></td>';
                 } else {
@@ -293,6 +294,7 @@
           }
         });
       }
+
       async function uploadFiles(files) {
         var cn = el('cloudName').value.trim();
         var up = el('uploadPreset').value.trim();
