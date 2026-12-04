@@ -414,7 +414,7 @@
         XLSX.writeFile(wb, 'danh_sach_url_' + Date.now() + '.xlsx');
       };
 
-      // --- TAB 3: XỬ LÝ EXCEL (SKU + LINK ẢNH) ---
+            // --- TAB 3: XỬ LÝ EXCEL (SKU + LINK ẢNH) ---
       el('btnDownloadSample').onclick = function() {
         var sample = [
           { 'SKU': 'SP001', 'Link ảnh': 'https://cloudinary.com' },
@@ -430,69 +430,101 @@
           var r1 = await fetch(url);
           if (r1.ok) return await r1.blob();
         } catch(e) {}
-        // Dự phòng qua proxy nếu link gốc chặn CORS
         var proxyUrl = 'https://corsproxy.io?' + encodeURIComponent(url);
         var r2 = await fetch(proxyUrl);
         if (!r2.ok) throw new Error('Không thể tải ảnh từ link gốc');
         return await r2.blob();
       }
 
-      el('excelDropZone').onclick = function() { el('excelFileInput').click(); };
-      el('excelFileInput').onchange = function(e) {
-        var f = e.target.files[0];
+      async function processExcelFile(f) {
         if (!f) return;
+        if (typeof XLSX === 'undefined') {
+          return alert('Thư viện đọc Excel đang tải, vui lòng đợi 3 giây rồi thử lại!');
+        }
         var reader = new FileReader();
         reader.onload = async function(ev) {
-          var wb = XLSX.read(ev.target.result, { type: 'array' });
-          var sheet = wb.Sheets[wb.SheetNames[0]];
-          var rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-          if (rows.length < 2) return alert('File Excel không có dữ liệu!');
+          try {
+            var wb = XLSX.read(ev.target.result, { type: 'array' });
+            var sheet = wb.Sheets[wb.SheetNames[0]];
+            var rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+            if (rows.length < 2) return alert('File Excel không có dữ liệu (cần có dòng tiêu đề và ít nhất 1 dòng sản phẩm)!');
 
-          var cn = el('cloudName').value.trim(), up = el('uploadPreset').value.trim();
-          if (!cn || !up) return alert('Vui lòng nhập Cloud Name và Upload Preset!');
-          saveCfg();
+            var cn = el('cloudName').value.trim(), up = el('uploadPreset').value.trim();
+            if (!cn || !up) return alert('Vui lòng nhập Cloud Name và Upload Preset!');
+            saveCfg();
 
-          skuRecords = [];
-          el('listSku').innerHTML = '';
-          el('excelActionBar').style.display = 'flex';
-          el('skuTable').style.display = 'table';
+            skuRecords = [];
+            el('listSku').innerHTML = '';
+            el('excelActionBar').style.display = 'flex';
+            el('skuTable').style.display = 'table';
 
-          var total = 0;
-          for (var i = 1; i < rows.length; i++) {
-            var sku = (rows[i][0] || '').toString().trim();
-            var origUrl = (rows[i][1] || '').toString().trim();
-            if (!sku && !origUrl) continue;
-            total++;
+            var total = 0;
+            for (var i = 1; i < rows.length; i++) {
+              var sku = (rows[i][0] || '').toString().trim();
+              var origUrl = (rows[i][1] || '').toString().trim();
+              if (!sku && !origUrl) continue;
+              total++;
 
-            el('excelProgressTxt').textContent = '⏳ Đang xử lý dòng ' + total + '/' + (rows.length - 1) + ' (' + sku + ')...';
-            var tr = document.createElement('tr');
-            tr.innerHTML = '<td>⏳</td><td><strong>' + sku + '</strong></td><td>Đang xử lý...</td><td>-</td><td>-</td>';
-            el('listSku').appendChild(tr);
+              el('excelProgressTxt').textContent = '⏳ Đang xử lý dòng ' + total + '/' + (rows.length - 1) + ' (' + sku + ')...';
+              var tr = document.createElement('tr');
+              tr.innerHTML = '<td>⏳</td><td><strong>' + sku + '</strong></td><td>Đang xử lý...</td><td>-</td><td>-</td>';
+              el('listSku').appendChild(tr);
 
-            try {
-              var rawBlob = await fetchImageSafe(origUrl);
-              var mergedBlob = await mergeFrame(rawBlob);
-              var upRes = await uploadBlobToCld(mergedBlob, cn, up);
+              try {
+                var rawBlob = await fetchImageSafe(origUrl);
+                var mergedBlob = await mergeFrame(rawBlob);
+                var upRes = await uploadBlobToCld(mergedBlob, cn, up);
 
-              if (upRes.ok) {
-                skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': upRes.url, 'Trạng thái': 'Thành công' });
-                tr.innerHTML = '<td><img src="' + upRes.url + '" title="Bấm xem ảnh lớn" onclick="window.open(this.src)"></td>' +
-                  '<td><strong>' + sku + '</strong></td>' +
-                  '<td style="color:#1b7a38;font-weight:600;">✅ Thành công</td>' +
-                  '<td><input type="text" value="' + upRes.url + '" readonly onclick="this.select()"></td>' +
-                  '<td><button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + upRes.url + '\');this.textContent=\'Đã chép\'">Copy</button></td>';
-              } else {
-                skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': '', 'Trạng thái': 'Lỗi upload: ' + upRes.msg });
-                tr.innerHTML = '<td>❌</td><td><strong>' + sku + '</strong></td><td colspan="3" style="color:red;">Lỗi upload: ' + upRes.msg + '</td>';
+                if (upRes.ok) {
+                  skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': upRes.url, 'Trạng thái': 'Thành công' });
+                  tr.innerHTML = '<td><img src="' + upRes.url + '" title="Bấm xem ảnh lớn" onclick="window.open(this.src)"></td>' +
+                    '<td><strong>' + sku + '</strong></td>' +
+                    '<td style="color:#1b7a38;font-weight:600;">✅ Thành công</td>' +
+                    '<td><input type="text" value="' + upRes.url + '" readonly onclick="this.select()"></td>' +
+                    '<td><button type="button" class="secondary" onclick="navigator.clipboard.writeText(\'' + upRes.url + '\');this.textContent=\'Đã chép\'">Copy</button></td>';
+                } else {
+                  skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': '', 'Trạng thái': 'Lỗi upload: ' + upRes.msg });
+                  tr.innerHTML = '<td>❌</td><td><strong>' + sku + '</strong></td><td colspan="3" style="color:red;">Lỗi upload: ' + upRes.msg + '</td>';
+                }
+              } catch (err) {
+                skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': '', 'Trạng thái': 'Lỗi tải ảnh gốc' });
+                tr.innerHTML = '<td>❌</td><td><strong>' + sku + '</strong></td><td colspan="3" style="color:red;">Không tải được link ảnh gốc</td>';
               }
-            } catch (err) {
-              skuRecords.push({ SKU: sku, 'Link ảnh gốc': origUrl, 'Link ảnh đã ghép Frame': '', 'Trạng thái': 'Lỗi tải ảnh gốc' });
-              tr.innerHTML = '<td>❌</td><td><strong>' + sku + '</strong></td><td colspan="3" style="color:red;">Không tải được link ảnh gốc</td>';
             }
+            el('excelProgressTxt').textContent = '✅ Hoàn tất xử lý ' + total + ' dòng dữ liệu!';
+          } catch (parseErr) {
+            alert('Lỗi đọc file Excel: ' + parseErr.message);
           }
-          el('excelProgressTxt').textContent = '✅ Hoàn tất xử lý ' + total + ' dòng dữ liệu!';
           el('excelFileInput').value = '';
         };
+        reader.readAsArrayBuffer(f);
+      }
+
+      var edz = el('excelDropZone');
+      edz.onclick = function() { el('excelFileInput').click(); };
+      edz.ondragover = function(e) { e.preventDefault(); edz.classList.add('dragover'); };
+      edz.ondragleave = function() { edz.classList.remove('dragover'); };
+      edz.ondrop = function(e) {
+        e.preventDefault();
+        edz.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          processExcelFile(e.dataTransfer.files[0]);
+        }
+      };
+      el('excelFileInput').onchange = function(e) {
+        if (e.target.files && e.target.files[0]) {
+          processExcelFile(e.target.files[0]);
+        }
+      };
+
+      el('btnExportSkuExcel').onclick = function() {
+        if (!skuRecords.length) return alert('Chưa có dữ liệu để xuất!');
+        var ws = XLSX.utils.json_to_sheet(skuRecords);
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'KetQua_SKU');
+        XLSX.writeFile(wb, 'ket_qua_frame_theo_SKU_' + Date.now() + '.xlsx');
+      };
+
         reader.readAsArrayBuffer(f);
       };
 
